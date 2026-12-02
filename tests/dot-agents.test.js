@@ -9,7 +9,7 @@ const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 const { parseToml } = require("../lib/toml");
 const { coreInstructions } = require("../lib/instructions");
-const { apply, inspectTransactions } = require("../lib/transaction");
+const { apply, backupPathFor, inspectTransactions } = require("../lib/transaction");
 
 const SOURCE_REPO = path.resolve(__dirname, "..");
 
@@ -1534,4 +1534,19 @@ test("setup home ignores an ambient CODEX_HOME", () => {
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }
+});
+
+test("backup paths nest absolute destinations under the transaction root on POSIX and Windows", () => {
+  assert.equal(
+    backupPathFor("/home/u/.dot-agents-backups/t", "/home/u/.claude/settings.json", path.posix),
+    "/home/u/.dot-agents-backups/t/home/u/.claude/settings.json",
+  );
+  assert.equal(
+    backupPathFor("C:\\Users\\u\\.dot-agents-backups\\t", "C:\\Users\\u\\.claude\\settings.json", path.win32),
+    "C:\\Users\\u\\.dot-agents-backups\\t\\C\\Users\\u\\.claude\\settings.json",
+  );
+  assert.equal(
+    backupPathFor("C:\\b", "D:\\data\\x.json", path.win32),
+    "C:\\b\\D\\data\\x.json",
+  );
 });
