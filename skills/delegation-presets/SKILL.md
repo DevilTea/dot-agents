@@ -100,6 +100,8 @@ claude --safe-mode -p "Review main...HEAD. Challenge each design decision and re
 
 每個委派單位都要寫出使用的預設、model 和 effort，讓這個選擇可以被檢查。
 
+每個 brief 都要規定：自己開的背景程序（dev server、preview、測試、等待 loop），結束前停掉；回報寫「已清理：…」，沒開過就寫「已清理：無」。專案有清理工具或 hook 時，brief 點名該用的指令。
+
 ## 維護
 
 使用 model alias（`opus`、`haiku`、`fable`），Claude Code 會解析成目前的 model ID。Session 的預設值在 dot-agents 的 Claude settings 裡（`model` 加上 `modelSettings.<model>.effortLevel`，以完整的 model ID 為 key）；Opus 世代更換時，兩個 key 要一起更新。
