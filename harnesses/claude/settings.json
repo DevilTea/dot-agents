@@ -6,7 +6,17 @@
       "effortLevel": "high"
     }
   },
+  "permissions": {
+    "ask": [
+      "Workflow"
+    ]
+  },
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Pushing, opening or merging a pull request, or deploying, unless the user asked for that step in this session. Approving a design or a plan is not such a request. Leaving the timing of these steps to Claude for the current task counts as asking."
+    ]
+  },
   "autoUpdatesChannel": "stable",
-  "skipWorkflowUsageWarning": true,
   "theme": "dark-daltonized"
 }
