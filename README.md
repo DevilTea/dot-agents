@@ -57,6 +57,7 @@
 │   ├── claude/
 │   └── antigravity/
 ├── lib/
+├── evals/
 ├── scripts/
 │   ├── dot-agents
 │   └── setup.sh
@@ -69,6 +70,7 @@
 - `optional-skills/` 是 project opt-in catalog，只記錄來源與安裝方式、不 vendor skill 內容，見 [optional-skills/README.md](./optional-skills/README.md)。
 - `harnesses/` 是不可攜的 policy 與 settings，各 harness 的載入依據與限制見 [harnesses/README.md](./harnesses/README.md)。
 - `lib/` 是 CLI 的實作：參數解析、plan、settings merge、transaction、doctor、各種檢視與互動選單。`scripts/dot-agents` 只是入口。
+- `evals/` 比較 Claude Code 有沒有載入常駐規則時的行為，見 [evals/README.md](./evals/README.md)。
 - `tests/` 使用 Node.js 內建 test runner，在 isolated temporary repo／HOME 下驗證 sync contract，不需要第三方 test dependency。
 - `skills-lock.json` 保留外部來源安裝的 skill provenance 與更新 metadata；它由 `npx skills` 維護，不是 prompt，也不是 portability contract。
 
