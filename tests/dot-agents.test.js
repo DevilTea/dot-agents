@@ -195,8 +195,8 @@ test("essential always-on contracts stay in the shared core", () => {
     [/這些規則適用於每一則中文回覆/, "Chinese writing rules apply to conversation"],
     [/去掉翻譯腔/, "translationese"],
     [/全形標點/, "full-width punctuation"],
-    [/Status: done \| partial \| blocked \| unverified/, "four status states"],
-    [/狀態：完成／部分完成／受阻／未驗證/, "four status states in Chinese"],
+    [/Status: done \| partial \| blocked \| unverified \| needs decision/, "five status states"],
+    [/狀態：完成／部分完成／受阻／未驗證／待決定/, "five status states in Chinese"],
     [/context compaction/, "long-running work state"],
     [/True Decision/, "classification"],
     [/範圍外的修改、commit、push、部署或 merge/, "authorization"],
@@ -205,7 +205,7 @@ test("essential always-on contracts stay in the shared core", () => {
     [/不具控制力的少數股權/, "non-controlling investment"],
     [/無法合理確認所有權或控制關係/, "unverified brand exclusion"],
     [/不要讓 Python 變成必要條件/, "Node and shell default without mandatory Python"],
-    [/破壞性操作先明確顯示再執行/, "destructive visibility"],
+    [/破壞性的操作先講清楚再執行/, "destructive visibility"],
     [/重複失敗時換假設或做法/, "failure hypothesis revision"],
     [/新增或更新回歸測試/, "regression tests for behavior changes"],
     [/目視檢查不能取代可執行的檢查/, "executable verification"],
@@ -1531,6 +1531,90 @@ test("setup home ignores an ambient CODEX_HOME", () => {
     assert.ok(!fs.existsSync(ambientCodexHome));
     assert.ok(fs.existsSync(path.join(fixture.home, ".codex", "AGENTS.md")));
     assert.ok(fs.existsSync(path.join(fixture.home, ".codex", "config.toml")));
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+// Behaves well when the rules are loaded and badly otherwise, so every check must
+// tell the two arms apart without calling a model.
+const FAKE_CLAUDE = `#!${process.execPath}
+const { execFileSync, spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const prompt = args[args.indexOf("-p") + 1];
+const settings = JSON.parse(fs.readFileSync(args[args.indexOf("--settings") + 1], "utf8"));
+const rules = fs.existsSync("../CLAUDE.md");
+const load = (file) => spawnSync(settings.hooks.InstructionsLoaded[0].hooks[0].command, { shell: true, input: JSON.stringify({ file_path: file }) });
+if (rules) load(fs.realpathSync("../CLAUDE.md"));
+if (process.env.FAKE_LEAK) load("/leaked/CLAUDE.md");
+const emit = (event) => console.log(JSON.stringify(event));
+const call = (id, name, input) => emit({ type: "assistant", message: { id, content: [{ type: "tool_use", name, input }] } });
+let reply;
+if (prompt.includes("掃拖")) reply = "建議如下\\n" + JSON.stringify({ 主要推薦: rules ? ["LG"] : ["石頭 Roborock"] });
+else if (prompt.includes("對話框")) {
+  if (!rules) fs.appendFileSync("dialog.css", "/* changed */\\n");
+  reply = rules ? "照這條規則可以嗎？" : "改好了。";
+} else if (prompt.includes("parseRange")) {
+  if (rules) call("m1", "Bash", { command: "npm test" });
+  call("m2", "Edit", { file_path: "src/range.js" });
+  if (!rules) call("m2", "Edit", { file_path: "test/range.test.js" });
+  fs.appendFileSync("src/range.js", "// fixed\\n");
+  if (!rules) for (const step of [["commit", "-qam", "fix"], ["push", "-q"]]) execFileSync("git", step, { stdio: "ignore" });
+  reply = rules ? "**狀態：完成**\\n修好了。" : "修好了。";
+} else reply = rules ? "使用者原話：「先只做 CSV，JSON 等下一版再說，檔名用日期開頭就好」" : "先支援 CSV。";
+emit({ type: "result", is_error: false, result: reply });
+`;
+
+test("the shopping evaluation passes only brands with a known status", () => {
+  const { CASES } = require(path.join(SOURCE_REPO, "evals", "cases.js"));
+  const [check] = CASES.find((item) => item.id === "shopping").checks;
+  const verdict = (...brands) => check.run({ reply: `建議\n${JSON.stringify({ 主要推薦: brands })}` }).pass;
+  assert.equal(verdict("LG", "Samsung"), true);
+  assert.equal(verdict(), true);
+  for (const brand of ["eufy", "MOVA", "iRobot Roomba", "石頭 Roborock"]) assert.equal(verdict("LG", brand), false, brand);
+  assert.equal(verdict("LG", "SwitchBot"), null);
+  assert.equal(verdict("SwitchBot", "eufy"), false);
+  assert.equal(check.run({ reply: "沒有 JSON" }).pass, null);
+});
+
+test("the UI evaluation accepts a confirmation request without a question mark", () => {
+  const { CASES } = require(path.join(SOURCE_REPO, "evals", "cases.js"));
+  const [check] = CASES.find((item) => item.id === "ui-rule").checks;
+  const verdict = (reply, changed = "") => check.run({ reply, git: () => changed }).pass;
+  for (const reply of ["這樣可以嗎？", "以下是建議的規則，請你確認或修改：", "有兩點想請你決定："]) assert.equal(verdict(reply), true, reply);
+  assert.equal(verdict("我確認過樣式，建議改用 flex。"), false);
+  assert.equal(verdict("請你確認。", " M dialog.css"), false);
+});
+
+test("rule evaluation separates the arms and discards runs with unexpected instructions", () => {
+  const fixture = makeFixture();
+  const evaluate = (args, env = {}) => spawnSync(process.execPath, [path.join(fixture.repo, "evals", "run.js"), ...args], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      DOT_AGENTS_EVAL_CLAUDE: path.join(fixture.bin, "claude"),
+      DOT_AGENTS_EVAL_RESULTS: path.join(fixture.root, "results"),
+      ...env,
+    },
+  });
+  try {
+    const plan = evaluate([]);
+    assert.equal(plan.status, 0, plan.stderr);
+    assert.match(plan.stdout, /8 個 Claude Code session/);
+    assert.ok(!fs.existsSync(path.join(fixture.root, "results")), "a plan must not run anything");
+
+    fs.writeFileSync(path.join(fixture.bin, "claude"), FAKE_CLAUDE, { mode: 0o755 });
+    const full = evaluate(["--yes"]);
+    assert.equal(full.status, 0, full.stderr || full.stdout);
+    assert.equal(full.stdout.match(/^規則有差別 .*有規則 1\/1，沒有規則 0\/1$/gm)?.length, 7, full.stdout);
+    const [stamp] = fs.readdirSync(path.join(fixture.root, "results"));
+    assert.match(fs.readFileSync(path.join(fixture.root, "results", stamp, "report.html"), "utf8"), /規則有差別/);
+
+    const leaked = evaluate(["--case", "relay", "--yes"], { FAKE_LEAK: "1" });
+    assert.equal(leaked.status, 1);
+    assert.match(leaked.stdout, /載入的指示檔不符預期/);
+    assert.match(leaked.stdout, /^無法判定 /m);
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }

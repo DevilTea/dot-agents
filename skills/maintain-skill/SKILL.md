@@ -66,7 +66,7 @@ description: 建立、審查、精簡、更新和驗證 Agent Skill 的 SOP（cr
 
 ## 在 dot-agents repository 維護時
 
-- 常駐規則放 `instructions/core.md`（共通）或 `harnesses/<harness>/`（harness 專屬）；程序放 `skills/<name>/SKILL.md`。
+- 常駐規則寫成一行短規則，放 `instructions/core.md`（共通）或 `harnesses/<harness>/`（harness 專屬）；程序放 `skills/<name>/SKILL.md`。
 - 自維護的 skill 用台灣繁體中文寫成 SOP，`name` 用英文。
 - 只部署到特定 harness 的 skill，用 `skills/<name>/dot-agents.json` 的 `targets` 限制，不要在本文寫「只有 X 才適用」。
 - 記錄在 `skills-lock.json` 裡的是外部 skill，由 `npx skills` 管理，不要手動修改。
